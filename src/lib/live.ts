@@ -6,7 +6,7 @@
  * 失败时返回 null 由调用方诚实降级——不打假数据。
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { getAccount } from "wagmi/actions";
 import { wagmiConfig } from "@/lib/wagmi";
 
@@ -112,29 +112,49 @@ export function fetchAllowances(address: string): Promise<AllowanceReport | null
 
 /* ============ 面板轮询 hooks ============ */
 
-/** 多链资产快照轮询（60s；失败 8s 快速重试，成功后回到常规间隔）——failed=true 表示最近一次取数失败 */
-export function usePortfolio(address?: string, intervalMs = 60_000) {
-  const [snap, setSnap] = useState<PortfolioSnapshot | null>(null);
-  const [failed, setFailed] = useState(false);
+/* 共享资产轮询：MISSION 面板与终端空闲提示订阅同一条轮询流。
+ * 模块级单例 poller（失败 8s 快重试，成功 60s 常规间隔），订阅者只收广播，
+ * 避免每个挂载点各自开一条轮询把 API 打倍。 */
+interface PfShared {
+  addr: string;
+  snap: PortfolioSnapshot | null;
+  failed: boolean;
+}
+let pfState: PfShared = { addr: "", snap: null, failed: false };
+let pfTimer: number | null = null;
+let pfAddr = "";
+const pfSubs = new Set<() => void>();
+
+function ensurePfPoller(addr: string) {
+  if (pfAddr === addr && pfTimer !== null) return;
+  pfAddr = addr;
+  if (pfTimer !== null) window.clearTimeout(pfTimer);
+  const load = () =>
+    fetchPortfolio(addr).then((d) => {
+      pfState = { addr, snap: d, failed: !d };
+      pfSubs.forEach((fn) => fn());
+      pfTimer = window.setTimeout(load, d ? 60_000 : 8000);
+    });
+  load();
+}
+
+/** 多链资产快照（共享轮询；failed=true 表示最近一次取数失败） */
+export function usePortfolio(address?: string) {
+  const addr = address ?? operatorAddress();
+  const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => {
-    let alive = true;
-    let timer: number;
-    const load = () =>
-      fetchPortfolio(address ?? operatorAddress()).then((d) => {
-        if (!alive) return;
-        setSnap(d);
-        setFailed(!d);
-        // 失败 8s 后快速重试（首次多链 Multicall 较慢），成功回到常规间隔
-        timer = window.setTimeout(load, d ? intervalMs : 8000);
-      });
-    load();
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
+    ensurePfPoller(addr);
+    const fn = () => {
+      if (pfState.addr === addr) force();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [address]);
-  return { snap, failed };
+    pfSubs.add(fn);
+    return () => {
+      pfSubs.delete(fn);
+    };
+  }, [addr]);
+  return pfState.addr === addr
+    ? { snap: pfState.snap, failed: pfState.failed }
+    : { snap: null, failed: false };
 }
 
 /** 链上脉搏轮询（30s）：区块高 / baseFee / 块时间 / 鲸鱼转账 */

@@ -23,7 +23,7 @@ BitMVP OS 把多链资产管理做成一台「终端机」：eDEX-UI 风格的�
 ## 终端命令
 
 ```
-/status /gas /portfolio /swap /signals /revoke /ai /help /clear /full-screen /logout
+/status /gas /portfolio /swap /signals /revoke /ai /demo /help /clear /full-screen /logout
 ```
 
 完整手册见 [`docs/10_工作站终端命令手册.md`](docs/10_工作站终端命令手册.md)；

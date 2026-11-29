@@ -47,6 +47,7 @@ export const COMMANDS: { cmd: string; desc: string; descEn: string; hidden?: boo
   { cmd: "/signals", desc: "链上信号流（鲸鱼/ERC-20/涨跌榜）", descEn: "Onchain signal feed (whales/ERC-20/movers)" },
   { cmd: "/revoke", desc: "真实授权扫描；/revoke exec <SYMBOL> 链上撤销", descEn: "Live allowance scan; /revoke exec <SYMBOL> revokes onchain" },
   { cmd: "/ai", desc: "MVP-7 Copilot 洞察（流式输出）", descEn: "MVP-7 Copilot insight (streaming)" },
+  { cmd: "/demo", desc: "自动驾驶 · 依次自演 /status /gas /signals /portfolio", descEn: "Autopilot · chains the core commands" },
   { cmd: "/clear", desc: "清空终端", descEn: "Clear the terminal" },
   { cmd: "/full-screen", desc: "切换全屏 / 退出全屏", descEn: "Toggle fullscreen" },
   { cmd: "/logout", desc: "断开钱包，返回门禁", descEn: "Disconnect wallet, return to gate" },
@@ -128,6 +129,15 @@ const ROUTER_ABI = [
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address;
 
+/** 等待 qState 回 idle（自动驾驶链式执行用；单命令上限 75s 防卡死） */
+async function waitForIdle(capMs = 75_000) {
+  const deadline = Date.now() + capMs;
+  while (Date.now() < deadline) {
+    if (useWorkstation.getState().qState === "idle") return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
 /** wagmi 配置的链 id 字面量联合（writeContract/switchChain 要求精确类型） */
 type WChainId = 1 | 10 | 56 | 8453 | 42161;
 const asWagmiChainId = (n: number): WChainId => n as WChainId;
@@ -167,6 +177,29 @@ export function handleCommand(cmd: string) {
       for (const c of COMMANDS.filter((c) => !c.hidden)) {
         s.pushLine("q", `  ${c.cmd.padEnd(14)} ${cmdDesc(c)}`);
       }
+      break;
+    }
+
+    case "/demo": {
+      /* 自动驾驶：像真人一样逐条回显并执行核心只读命令（链式等上一条跑完再发下一条） */
+      runAsync(async () => {
+        const st = useWorkstation.getState();
+        st.pushLine("system", t_(
+          "AUTOPILOT · 终端接管键盘，依次自演核心命令……",
+          "AUTOPILOT · the terminal takes the keyboard, chaining core commands...",
+        ));
+        const seq = ["/status", "/gas", "/signals", "/portfolio"];
+        for (const c of seq) {
+          st.commitCommand(c); // 回显 + 写历史（与真人输入同一路径）
+          handleCommand(c);
+          await waitForIdle();
+          await new Promise((r) => setTimeout(r, 1100)); // 段间呼吸
+        }
+        st.pushLine("success", t_(
+          "▊ AUTOPILOT COMPLETE · 演示完毕，终端交还给你",
+          "▊ AUTOPILOT COMPLETE · demo finished, the terminal is yours",
+        ));
+      });
       break;
     }
 

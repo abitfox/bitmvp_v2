@@ -9,7 +9,7 @@ import { isDesktopViewport } from "@/lib/platform";
 import { useT, t_ } from "@/lib/lang";
 import { ScrambleText } from "@/components/edex/scramble-text";
 import { playTerminalPrint } from "@/lib/sfx";
-import { usePulse } from "@/lib/live";
+import { usePulse, usePortfolio } from "@/lib/live";
 
 /** 横幅乱码显现时刻：全工作站内容全部就绪后最后压轴 */
 const BANNER_DELAY = 7800;
@@ -240,17 +240,19 @@ export function Terminal() {
 
   const filteredCommands = COMMANDS.filter((c) => !c.hidden && c.cmd.startsWith(pendingInput));
 
-  /* ============ 空闲提示（引导层 4）：30s 无操作时主动推一条数据驱动的建议 ============ */
+  /* ============ 空闲提示（引导层 4）：三级递进，数据驱动 + 知识贴士 + 自动驾驶邀请 ============ */
   const pulse = usePulse("ethereum");
+  const pf = usePortfolio(); // 共享轮询流（与 AGENT 面板同源，不重复打 API）
   const lastActivityRef = useRef(Date.now());
-  const nudgedRef = useRef(false);
-  const nudgeIdxRef = useRef(0);
+  const nudgedLevelRef = useRef(-1); // 已推送到的提醒级别
+  const tipIdxRef = useRef(0);
+  const genericIdxRef = useRef(0);
 
-  /* 任意键/点击 = 活动信号：重置空闲计时并允许下一次提示 */
+  /* 任意键/点击 = 活动信号：重置空闲计时与提醒级别 */
   useEffect(() => {
     const mark = () => {
       lastActivityRef.current = Date.now();
-      nudgedRef.current = false;
+      nudgedLevelRef.current = -1;
     };
     window.addEventListener("keydown", mark);
     window.addEventListener("pointerdown", mark);
@@ -261,46 +263,82 @@ export function Terminal() {
   }, []);
 
   useEffect(() => {
-    const IDLE_MS = 30_000;
-    /* 无鲸鱼信号时的通用建议池（按序轮换，不重复上一条） */
-    const FALLBACK = [
+    /* 三级阈值：30s 轻钩子 → 75s 知识贴士 → 130s 自动驾驶邀请 */
+    const IDLE_TIERS = [30_000, 75_000, 130_000];
+
+    /* L1 通用建议池（无数据钩子时轮换） */
+    const GENERIC = [
       t_("试试 /signals —— 实时鲸鱼雷达与涨跌榜，一条命令看完当前链上动向。", "Try /signals — live whale radar & movers in one command."),
       t_("试试 /revoke —— 扫描你的授权风险，无限授权是最大隐患。", "Try /revoke — scan your approvals; unlimited ones are the top risk."),
       t_("试试 /gas —— 拥堵时大额执行最好等等；空闲时 SLOW 档省钱。", "Try /gas — defer large orders when congested; SLOW tier saves gas when quiet."),
       t_("试试 /ai —— 让 MVP-7 读你的持仓，给两条可执行建议。", "Try /ai — let MVP-7 read your holdings and suggest two actions."),
     ];
 
+    /* L2 知识贴士池：闲置时间拿来讲 Web3 干货，画面活着且有营养 */
+    const TIPS = [
+      t_("TIP › 无限授权是资产最大隐患——不用的 DEX 路由授权，定期 /revoke 清掉。", "TIP › Unlimited approvals are the #1 risk — revoke unused router allowances regularly."),
+      t_("TIP › EIP-1559 后 gas = baseFee + tip；块满度低时 baseFee 自动回落，大单等一等能省钱。", "TIP › Post-EIP-1559 gas = baseFee + tip; when blocks are empty baseFee drops — wait for large orders."),
+      t_("TIP › ENS 名字（xxx.eth）是链上 DNS——转账用名字比手输 0x 地址更不容易错。", "TIP › ENS names (xxx.eth) are onchain DNS — safer than hand-typing 0x addresses."),
+      t_("TIP › Multicall 把 N 次读链压成 1 次——你看的 5 链资产，其实只打了约 10 个请求。", "TIP › Multicall compresses N reads into one — your 5-chain portfolio is ~10 RPC calls."),
+      t_("TIP › 滑点保护防价格变动，防不了三明治夹子；小额交易把滑点收紧些更安全。", "TIP › Slippage guards price moves, not sandwiches; tighten it on small trades."),
+      t_("TIP › permit 离线签名钓鱼是近年最大盗币手法——签名前永远看清你在签什么。", "TIP › Permit-signature phishing is the top drain vector — always read what you're signing."),
+      t_("TIP › L2（Base/Arbitrum）转账费常低于 $0.01——小额高频操作放 L2 更划算。", "TIP › L2 transfers often cost <$0.01 — keep small frequent funds on Base/Arbitrum."),
+    ];
+
+    /* L3 自动驾驶邀请 */
+    const AUTOPILOT = [
+      t_("AUTOPILOT? › 试试 /demo —— 终端接管键盘，依次自演 /status /gas /signals /portfolio。", "AUTOPILOT? › Try /demo — the terminal takes the keyboard and chains the core commands."),
+      t_("AUTOPILOT? › 挂机看戏模式：输入 /demo，MVP-7 替你跑一遍全套体检。", "AUTOPILOT? › Sit-back mode: type /demo and MVP-7 runs the full checkup for you."),
+    ];
+
     const id = window.setInterval(() => {
       const st = useWorkstation.getState();
-      if (Date.now() - lastActivityRef.current < IDLE_MS) return;
-      if (nudgedRef.current) return;
       if (st.qState !== "idle" || st.activePopup || st.terminalTab !== "MAIN SHELL") return;
       if (st.bootSeqEndsAt && Date.now() < st.bootSeqEndsAt) return; // 开机序列未播完不打扰
-      nudgedRef.current = true;
 
-      /* 数据驱动：优先用最新块里的真实大额转账做钩子 */
-      const erc = pulse?.erc20Whales?.[0];
-      const whale = pulse?.whaleTxs?.[0];
+      const idleMs = Date.now() - lastActivityRef.current;
+      const tier = IDLE_TIERS.reduce((acc, t, i) => (idleMs >= t ? i : acc), -1);
+      if (tier < 0 || tier <= nudgedLevelRef.current) return; // 该级别已推过，等更深级别
+      nudgedLevelRef.current = tier;
+
       let text: string;
-      if (erc) {
-        const usd = erc.usdValue != null ? ` ($${Math.round(erc.usdValue).toLocaleString("en-US")})` : "";
-        text = t_(
-          `IDLE › 刚有一笔 ${erc.tokenSymbol} ${erc.amount.toLocaleString("en-US", { maximumFractionDigits: 1 })}${usd} 大额转账——试试 /signals 看完整信号流。`,
-          `IDLE › A ${erc.tokenSymbol} ${erc.amount.toLocaleString("en-US", { maximumFractionDigits: 1 })}${usd} transfer just landed — try /signals for the full feed.`,
-        );
-      } else if (whale && pulse) {
-        text = t_(
-          `IDLE › 刚有一笔 ${whale.valueNative.toLocaleString("en-US", { maximumFractionDigits: 1 })} ${pulse.nativeSymbol} 大额转账——试试 /signals。`,
-          `IDLE › A ${whale.valueNative.toLocaleString("en-US", { maximumFractionDigits: 1 })} ${pulse.nativeSymbol} transfer just landed — try /signals.`,
-        );
+      if (tier === 0) {
+        /* L1 数据钩子优先级：持仓异动 > 鲸鱼转账 > 通用建议 */
+        const mover = (pf.snap?.holdings ?? [])
+          .filter((h) => h.valueUsd != null && h.valueUsd > 50 && h.change24h != null && Math.abs(h.change24h) >= 3)
+          .sort((a, b) => Math.abs(b.change24h!) - Math.abs(a.change24h!))[0];
+        const erc = pulse?.erc20Whales?.[0];
+        const whale = pulse?.whaleTxs?.[0];
+        if (mover) {
+          text = t_(
+            `IDLE › 你的 ${mover.symbol} 24h ${mover.change24h! >= 0 ? "+" : ""}${mover.change24h!.toFixed(1)}%（持仓 $${Math.round(mover.valueUsd!).toLocaleString("en-US")}）——/portfolio 看看全貌。`,
+            `IDLE › Your ${mover.symbol} is ${mover.change24h! >= 0 ? "+" : ""}${mover.change24h!.toFixed(1)}% in 24h ($${Math.round(mover.valueUsd!).toLocaleString("en-US")} held) — /portfolio for the full picture.`,
+          );
+        } else if (erc) {
+          const usd = erc.usdValue != null ? ` ($${Math.round(erc.usdValue).toLocaleString("en-US")})` : "";
+          text = t_(
+            `IDLE › 刚有一笔 ${erc.tokenSymbol} ${erc.amount.toLocaleString("en-US", { maximumFractionDigits: 1 })}${usd} 大额转账——试试 /signals 看完整信号流。`,
+            `IDLE › A ${erc.tokenSymbol} ${erc.amount.toLocaleString("en-US", { maximumFractionDigits: 1 })}${usd} transfer just landed — try /signals for the full feed.`,
+          );
+        } else if (whale && pulse) {
+          text = t_(
+            `IDLE › 刚有一笔 ${whale.valueNative.toLocaleString("en-US", { maximumFractionDigits: 1 })} ${pulse.nativeSymbol} 大额转账——试试 /signals。`,
+            `IDLE › A ${whale.valueNative.toLocaleString("en-US", { maximumFractionDigits: 1 })} ${pulse.nativeSymbol} transfer just landed — try /signals.`,
+          );
+        } else {
+          text = GENERIC[genericIdxRef.current % GENERIC.length];
+          genericIdxRef.current += 1;
+        }
+      } else if (tier === 1) {
+        text = TIPS[tipIdxRef.current % TIPS.length];
+        tipIdxRef.current += 1;
       } else {
-        text = FALLBACK[nudgeIdxRef.current % FALLBACK.length];
-        nudgeIdxRef.current += 1;
+        text = AUTOPILOT[Math.floor(Math.random() * AUTOPILOT.length)];
       }
       st.pushLine("warning", text);
     }, 5000);
     return () => window.clearInterval(id);
-  }, [pulse, t]);
+  }, [pulse, pf, t]);
 
   const execute = (cmd: string) => {
     if (!cmd.trim()) return;

@@ -231,6 +231,7 @@ const PROC_NAME_BY_CMD: Record<string, { name: string; nameEn: string }> = {
   "/signals": { name: "信号雷达扫描", nameEn: "Radar Sweep" },
   "/revoke": { name: "授权风险扫描", nameEn: "Allowance Audit" },
   "/ai": { name: "MVP-7 推理", nameEn: "MVP-7 Inference" },
+  "/demo": { name: "自动驾驶", nameEn: "Auto Pilot" },
   "/gas": { name: "Gas 遥测", nameEn: "Gas Telemetry" },
   "/status": { name: "系统自检", nameEn: "Self-check" },
   "/help": { name: "命令检索", nameEn: "Cmd Index" },
