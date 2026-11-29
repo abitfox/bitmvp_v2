@@ -1,0 +1,493 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============ Hacker English · Global Theme ============ */
+/* 色彩系统参考 07-黑客工作站 §8.1 */
+
+:root {
+  --bg: #05090b;
+  --primary: #7fb3ba;
+  --success: #00ff00;
+  --warning: #ffaa00;
+  --error: #ff4444;
+  --gold: #ffd700;
+  --text-main: #d7ecee;
+  --text-dim: #5c757a;
+  --text-faint: #46585c;
+  --border: rgba(170, 200, 205, 0.22);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* 背景色只放 html：body 若有不透明背景，会盖住 -z-10 的 WebGL 动态背景 canvas。
+   注意 html 规则必须放在 html,body 组合规则之后，否则被级联覆盖 */
+html,
+body {
+  padding: 0;
+  margin: 0;
+  color: var(--text-main);
+  font-family: var(--font-mono-terminal), "JetBrains Mono", "Fira Code",
+    ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  height: 100%;
+  overflow: hidden;
+}
+html {
+  background: var(--bg);
+}
+body {
+  background: transparent;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* 黑客网格背景 */
+.hacker-bg {
+  position: relative;
+}
+.hacker-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(170, 200, 205, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(170, 200, 205, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ===== eDEX-UI 主题（源自 template/edex-ui） ===== */
+:root {
+  --edex-bg: #05090b;
+  --edex-bg-2: #070d10;
+  --edex-line: rgba(170, 200, 205, 0.22);
+  --edex-line-strong: rgba(170, 200, 205, 0.4);
+  --edex-fg: #a9c6ca;
+  --edex-fg-bright: #d7ecee;
+  --edex-fg-dim: #5c757a;
+  --edex-glow: rgba(150, 220, 225, 0.5);
+  --edex-acc: #7fb3ba;
+}
+
+.edex {
+  font-family: var(--font-mono-terminal), "JetBrains Mono", ui-monospace,
+    monospace;
+  /* 透明底：透出全局 WebGL 动态背景（面板 .widget 自带不透明底色） */
+  background-color: transparent;
+  color: var(--edex-fg);
+  letter-spacing: 0.04em;
+}
+
+.edex-glow {
+  text-shadow: 0 0 4px var(--edex-glow);
+}
+
+.edex-panel-label {
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: var(--edex-fg-dim);
+}
+
+/* 扫描线覆盖层 */
+.edex-scanlines::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+  mix-blend-mode: multiply;
+}
+
+@keyframes edex-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.edex-cursor {
+  animation: edex-blink 1s steps(1) infinite;
+}
+
+@keyframes edex-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.edex-spin {
+  animation: edex-spin 60s linear infinite;
+  transform-origin: center;
+}
+
+.edex-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.edex-scroll::-webkit-scrollbar-thumb {
+  background: var(--edex-line-strong);
+}
+.edex-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 组件通用外壳 */
+.widget {
+  background: var(--edex-bg-2);
+  border: 1px solid var(--edex-line);
+  border-radius: 2px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+.widget-title {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+/* 闪烁光标 */
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.blink {
+  animation: blink 1s step-end infinite;
+}
+
+/* 呼吸灯 */
+@keyframes breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.breathe {
+  animation: breathe 2s ease-in-out infinite;
+}
+
+/* CTA 主按钮：eDEX 风 —— 稳态薄辉光 + 四角括号 + LED 呼吸，本体保持锐利不糊 */
+.cta-primary {
+  border: 1px solid rgba(127, 179, 186, 0.45);
+  background: linear-gradient(180deg, rgba(127, 179, 186, 0.09), rgba(127, 179, 186, 0.03));
+  box-shadow: 0 0 14px rgba(127, 179, 186, 0.18), inset 0 0 14px rgba(127, 179, 186, 0.06);
+  transition: border-color 0.25s, background 0.25s, box-shadow 0.25s;
+}
+.cta-primary:hover {
+  border-color: var(--edex-acc);
+  background: linear-gradient(180deg, rgba(127, 179, 186, 0.16), rgba(127, 179, 186, 0.06));
+  box-shadow: 0 0 22px rgba(127, 179, 186, 0.35), inset 0 0 18px rgba(127, 179, 186, 0.1);
+}
+/* 按钮 LED：金色呼吸点，光感由它承担 */
+.cta-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #ffd700;
+  box-shadow: 0 0 6px #ffd700, 0 0 14px rgba(255, 215, 0, 0.55);
+  animation: breathe 1.5s ease-in-out infinite;
+}
+
+/* 音频播放波形（均衡器跳条，底对齐缩放） */
+@keyframes eq-bounce {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.eq-bar {
+  transform-origin: bottom;
+  animation: eq-bounce 0.8s ease-in-out infinite;
+}
+
+/* 打字机光标 */
+@keyframes caret-blink {
+  0%, 49% { border-color: var(--text-main); }
+  50%, 100% { border-color: transparent; }
+}
+.type-caret::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 1em;
+  margin-left: 1px;
+  border-right: 2px solid;
+  vertical-align: text-bottom;
+  animation: caret-blink 1s step-end infinite;
+}
+
+/* 输入框发丝下划线：包一层 .hairline 容器，用伪元素画线。
+   1px 高再 scaleY(0.5) → 视觉 0.5px（高分屏恰好渲染为 1 物理像素），
+   比 input 自带 border-b 细一半，解决 Windows 缩放下线条显粗的问题。 */
+.hairline {
+  position: relative;
+}
+.hairline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--edex-line);
+  transform: scaleY(0.5);
+  transform-origin: bottom;
+  transition: background-color 0.2s ease;
+  pointer-events: none;
+}
+.hairline:focus-within::after {
+  background: var(--edex-acc);
+}
+/* 语义色调（优先级高于 focus 态，写在后面） */
+.hairline[data-tone="ok"]::after {
+  background: var(--edex-acc);
+}
+.hairline[data-tone="warn"]::after {
+  background: #ffcc77;
+}
+.hairline[data-tone="err"]::after {
+  background: #ff6b6b;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--edex-line-strong);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--edex-acc);
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* ===== 页面切换与开机动效 ===== */
+
+/* 所有页面进场：淡入 + 轻微上移 */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+main {
+  animation: page-enter 0.45s ease-out both;
+}
+
+/* 开机序列：内容块先隐藏，根节点加 .booted 后按 --boot-delay 节奏逐个显现 */
+.boot-seq {
+  opacity: 0;
+  transition: opacity 0.45s ease-out;
+  transition-delay: var(--boot-delay, 0ms);
+}
+.booted .boot-seq {
+  opacity: 1;
+}
+
+/* 开机 loading 占位：面板外框已显现但内容块尚未出现时闪烁提示，
+   根节点 .booted 后按 --loader-delay（≈该面板最后一块内容的显现时刻）淡出 */
+.boot-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.4s ease-out;
+  transition-delay: var(--loader-delay, 0ms);
+}
+.booted .boot-loader {
+  opacity: 0;
+}
+.boot-loader > span {
+  animation: loader-blink 1s ease-in-out infinite;
+}
+@keyframes loader-blink {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 通用进场节奏：挂载即按 --boot-delay 淡入上移（用于点击后出现的面板/按钮） */
+.enter-seq {
+  opacity: 0;
+  animation: page-enter 0.45s ease-out both;
+  animation-delay: var(--boot-delay, 0ms);
+}
+
+/* 弹窗动效：背景渐显 + 面板缩放浮入（配合 panelExpand 音效） */
+@keyframes popup-bg-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes popup-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.popup-bg {
+  animation: popup-bg-in 0.25s ease-out both;
+}
+.popup-panel {
+  animation: popup-panel-in 0.32s cubic-bezier(0.22, 0.68, 0.32, 1) both;
+}
+
+/* intro 视频弹窗进场：比任务弹窗更夸张——大缩放 + 上浮 + 亮度过冲闪亮（"加密包突然解压弹入"质感） */
+@keyframes intro-panel-in {
+  0% {
+    opacity: 0;
+    transform: translateY(56px) scale(0.72);
+    filter: brightness(2.4) saturate(1.5);
+    box-shadow: 0 0 0 rgba(0, 255, 136, 0);
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.35) saturate(1.2);
+  }
+  78% {
+    transform: translateY(-6px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.intro-panel {
+  animation: intro-panel-in 0.55s cubic-bezier(0.18, 0.9, 0.28, 1.04) both;
+}
+/* 遮罩加一层快速扫描亮光，配合面板闪亮 */
+@keyframes intro-bg-in {
+  0% {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    backdrop-filter: blur(8px);
+  }
+}
+.intro-bg {
+  animation: intro-bg-in 0.4s ease-out both;
+}
+
+/* 键盘按键开机动画：随机错位渐显（延迟/偏移由 --key-* 变量逐键指定） */
+.key-in {
+  opacity: 0;
+}
+.booted .key-in {
+  animation: key-in 0.45s cubic-bezier(0.22, 0.68, 0.32, 1) both;
+  animation-delay: var(--key-delay, 0ms);
+}
+@keyframes key-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--key-dx, 0px), var(--key-dy, 0px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+/* ============ 任务运行中反馈 ============ */
+
+/* 进程行闪烁：异步命令执行时 TOP PROCESSES 活动行快速明暗跳变 */
+@keyframes proc-flicker {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.proc-running {
+  animation: proc-flicker 0.8s steps(2, end) infinite;
+}
+
+/* 地球仪活跃脉冲：命令执行时红色呼吸闪烁 + 辉光 */
+@keyframes globe-pulse {
+  0%, 100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 2px rgba(255, 107, 107, 0.55));
+  }
+  50% {
+    opacity: 0.55;
+    filter: drop-shadow(0 0 7px rgba(255, 107, 107, 0.95));
+  }
+}
+.globe-active {
+  animation: globe-pulse 1.1s ease-in-out infinite;
+}
+
+/* ============ 移动端适配 ============ */
+
+/* 去点按高亮、禁橡皮筋回弹（应用形态） */
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+body {
+  touch-action: manipulation;
+}
+
+/* 动态视口高度：100vh 在移动端含地址栏会裁切，支持 dvh 的浏览器用动态视口 */
+.h-dvh-safe {
+  height: 100vh;
+}
+@supports (height: 100dvh) {
+  .h-dvh-safe {
+    height: 100dvh;
+  }
+}
+.h-fill-safe {
+  height: calc(100vh - 1rem);
+}
+@supports (height: 100dvh) {
+  .h-fill-safe {
+    height: calc(100dvh - 1rem);
+  }
+}

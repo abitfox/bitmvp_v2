@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.env*
+
+# 本地测试产物
+.playwright-cli/
+*.png
+*.yaml
